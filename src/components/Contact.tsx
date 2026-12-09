@@ -1,250 +1,304 @@
-'use client'
-import { useState } from 'react'
-import { motion } from 'framer-motion'
-import { createClient } from '@/lib/supabase/client' 
-import { 
-  Send, Mail, Linkedin, Loader2, CheckCircle, Download,
-   ArrowUpRight, Github, Lock , Paperclip
-} from 'lucide-react'
+'use client';
 
-// --- Helper: Reusable Social Tile (From previous design) ---
-interface SocialTileProps {
-  icon: React.ComponentType<{ size?: number }>;
-  label: string;
-  username: string;
-  href: string;
-  color: string;
-}
+import React, { useState } from 'react';
+import { ArrowUpRight, CheckCircle2, Download, Github, Linkedin, Loader2, Mail, MapPin, Phone, Send } from 'lucide-react';
+import type { Profile, SocialLink } from '@/types/admin';
 
-const SocialTile = ({ icon: Icon, label, username, href, color }: SocialTileProps) => (
-  <motion.a
-    href={href}
-    target="_blank"
-    rel="noopener noreferrer"
-    whileHover={{ y: -3, x: 5 }}
-    className="group flex items-center justify-between p-4 bg-zinc-900/50 border border-zinc-800 rounded-2xl transition-all hover:border-emerald-500/30"
-  >
-    <div className="flex items-center gap-4">
-      <div className={`p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 ${color}`}>
-        <Icon size={18} />
-      </div>
-      <div>
-        <p className="text-[9px] font-mono font-bold text-zinc-500 uppercase tracking-widest">{label}</p>
-        <p className="text-zinc-200 font-bold text-sm">{username}</p>
-      </div>
-    </div>
-    <ArrowUpRight size={16} className="text-zinc-700 group-hover:text-emerald-500 transition-colors" />
-  </motion.a>
-)
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
-export default function ContactPage() {
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isSuccess, setIsSuccess] = useState(false)
-    const [fileName, setFileName] = useState<string | null>(null)
-  
-  const supabase = createClient()
+const FALLBACK_CV_URL = '/HAREGEWOIN_WORKU(cv).pdf';
+
+export default function Contact({
+  profile,
+  socialLinks,
+}: {
+  profile: Profile | null;
+  socialLinks: SocialLink[];
+}) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const email = profile?.email || 'Haregewoin624@gmail.com';
+  const phone = profile?.phone || '+251946081497';
+  const location = profile?.location || 'Addis Ababa, Ethiopia';
+  const cvUrl = profile?.cv_url || FALLBACK_CV_URL;
+
+  const githubLink =
+    socialLinks.find((s) => s.platform.toLowerCase().includes('github'))?.url ||
+    'https://github.com/haregewoin-dev/';
+  const linkedinLink =
+    socialLinks.find((s) => s.platform.toLowerCase().includes('linkedin'))?.url ||
+    'https://www.linkedin.com/in/haregewoin-worku-1b0139245';
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setIsSubmitting(true)
+    e.preventDefault();
+    setIsSubmitting(true);
+    setErrorMsg(null);
 
-    const formData = new FormData(e.currentTarget)
-     const file = formData.get('attachment') as File
-       let fileUrl = null
+    const formData = new FormData(e.currentTarget);
+    const payload = {
+      sender_name: String(formData.get('name') || '').trim(),
+      email: String(formData.get('email') || '').trim(),
+      subject: String(formData.get('subject') || 'Portfolio Inquiry').trim(),
+      message: String(formData.get('message') || '').trim(),
+    };
 
     try {
-      // 1. Handle File Upload if exists
-      if (file && file.size > 0) {
-        const fileExt = file.name.split('.').pop()
-        const path = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`
-        
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from('attachments')
-          .upload(path, file)
+      const res = await fetch(`${API_BASE_URL}/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
 
-        if (uploadError) throw uploadError
-        fileUrl = uploadData.path
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(err?.message || 'Unable to send message right now.');
       }
-   
-    const payload = {
-      name: formData.get('name'),
-      email: formData.get('email'),
-      subject: formData.get('subject'),
-      message: formData.get('message'),
-       file_url: fileUrl, 
-    }
 
-     const { error: dbError } = await supabase.from('contacts').insert([payload])
-      if (dbError) throw dbError
-
-      // 3. Trigger Edge Function
-      await supabase.functions.invoke('contact-notification', {
-        body: { record: payload },
-      })
-      
-    
-      setIsSuccess(true)
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        console.error('Handshake Failed:', err.message)
-        alert(`Transmission failed: ${err.message}`)
-      } else {
-        console.error('Handshake Failed:', err)
-        alert('Transmission failed: An unknown error occurred.')
-      }
+      setIsSuccess(true);
+      e.currentTarget.reset();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Failed to submit message. Please email directly.',
+      );
     } finally {
-      setIsSubmitting(false)
+      setIsSubmitting(false);
     }
   }
-const CV_URL = `https://axnphxsdbulaaapawego.supabase.co/storage/v1/object/sign/public-assets/haregewoin-woku-cv.pdf?token=eyJraWQiOiJzdG9yYWdlLXVybC1zaWduaW5nLWtleV82N2Y3OTUzZS1jMDQ5LTRkZDgtYWQ2Mi03NmM1YTIzZDM1ZTYiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJwdWJsaWMtYXNzZXRzL2hhcmVnZXdvaW4td29rdS1jdi5wZGYiLCJpYXQiOjE3NzEyMzI2MzUsImV4cCI6MTgwMjc2ODYzNX0.DCUMRgttM4NZC7rIYKd6bp558fKuUmtxa2ibsyPlKI4`
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-50 pt-32 pb-16 px-6">
-      {/* Background Decorative Element */}
-      <div className="fixed inset-0 bg-radial-at-t from-emerald-500/5 via-transparent to-transparent pointer-events-none" />
+    <section id="contact" className="py-20 lg:py-28">
+      <div className="max-w-7xl mx-auto px-6 lg:px-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16">
+          {/* Left Column */}
+          <div className="lg:col-span-5 space-y-8">
+            <div className="space-y-2">
+              <p className="text-xs uppercase tracking-[0.22em] text-[var(--accent-bronze)] font-medium">
+                Get in Touch
+              </p>
+              <h2 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight text-[var(--text-primary)]">
+                Let&apos;s Collaborate
+              </h2>
+              <p className="text-base text-[var(--text-secondary)] leading-relaxed">
+                Open to software engineering roles, backend work, and security-focused projects.
+              </p>
+            </div>
 
-      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16 relative z-10">
-        
-        {/* Left Side: Information & Social Tiles */}
-        <motion.div 
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="flex flex-col justify-center"
-        >
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[10px] font-mono uppercase tracking-widest mb-6 w-fit">
-            <Lock size={12} className="animate-pulse" /> get in touch
-          </div>
-          
-          <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-6 leading-none">
-            LET&#39;S <span className="bg-clip-text text-transparent bg-linear-to-r from-emerald-400 to-cyan-400">CONNECT.</span>
-          </h1>
-          
-         
-          {/* Social Grid Integration */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
-            <SocialTile 
-              icon={Linkedin} 
-              label="Professional" 
-              username="Haregewoin Worku" 
-              href="https://www.linkedin.com/in/haregewoin-worku-7a304738a" 
-              color="text-blue-400" 
-            />
-            <SocialTile 
-              icon={Github} 
-              label="Source Code" 
-              username="GitHub Profile" 
-              href="https://github.com/haregewoin11" 
-              color="text-zinc-100" 
-            />
-            <SocialTile 
-              icon={Mail} 
-              label="Direct Email" 
-              username="hargwor21@gmail.com" 
-              href="mailto:hargwor21@gmail.com" 
-              color="text-emerald-400" 
-            />
-          </div>
-          <div className=" py-10 grid gap-4" >
-             <a 
-              href={CV_URL}
-              target="_blank" 
-              rel="noopener noreferrer"
-              download="Haregewoin_Worku_CV.pdf"
-             className="flex items-center justify-center gap-2 w-full py-3 bg-zinc-800 hover:bg-zinc-700 rounded-xl transition-all font-bold text-sm"
+            <div className="divide-y divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)]">
+              <a
+                href={`mailto:${email}`}
+                className="py-4 flex items-center justify-between group"
               >
-               <Download size={16} /> Download Cv
-            </a>
-          </div>
-        </motion.div>
-
-        {/* Right Side: Integrated Form */}
-         <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="relative"
-        >
-          {isSuccess ? (
-            <motion.div 
-              initial={{ scale: 0.6, opacity: 0 }}
-              animate={{ scale: 0.6, opacity: 1 }}
-              className="h-full min-h-100 flex flex-col items-center justify-center p-12 bg-zinc-900/30 border border-emerald-500/30 rounded-[2.5rem] text-center backdrop-blur-xl"
-            >
-              <div className="relative mb-6">
-                <CheckCircle className="text-emerald-500" size={80} />
-                <motion.div 
-                  animate={{ scale: [1, 1.5, 1], opacity: [0.5, 0, 0.5] }}
-                  transition={{ repeat: Infinity, duration: 2 }}
-                  className="absolute inset-0 bg-emerald-500 rounded-full blur-xl -z-10"
-                />
-              </div>
-              <h2 className="text-3xl font-black mb-2 uppercase tracking-tight"></h2>
-              <p className="text-zinc-400 font-mono text-xs">Successfuly Sent</p>
-              <button 
-                onClick={() => setIsSuccess(false)} 
-                className="mt-10 px-6 py-2 border border-zinc-800 rounded-full text-zinc-500 font-mono text-[10px] hover:text-emerald-400 hover:border-emerald-500/50 transition-all uppercase tracking-widest"
-              >
-                Return to Form
-              </button>
-            </motion.div>
-          ) : (
-            <div className="bg-zinc-900/40 border border-zinc-800 p-8 md:p-10 rounded-[2.5rem] backdrop-blur-md relative overflow-hidden group">
-              {/* Subtle Scanning Line on Form */}
-              <div className="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-transparent via-emerald-500/20 to-transparent" />
-             
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <input required name="name" placeholder="Full Name" className="w-full bg-zinc-950/50 border border-zinc-800 focus:border-emerald-500/50 p-4 rounded-2xl outline-none transition-all font-mono text-sm placeholder:text-zinc-700" />
-                  </div>
-                  <div className="space-y-1">
-                    <input required type="email" name="email" placeholder="Email Address" className="w-full bg-zinc-950/50 border border-zinc-800 focus:border-emerald-500/50 p-4 rounded-2xl outline-none transition-all font-mono text-sm placeholder:text-zinc-700" />
+                <div className="flex items-center gap-3">
+                  <Mail size={16} className="text-[var(--accent-bronze)]" />
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                      Email
+                    </p>
+                    <p className="text-sm font-medium text-[var(--text-primary)]">{email}</p>
                   </div>
                 </div>
-                <input required name="subject" placeholder="Project Subject" className="w-full bg-zinc-950/50 border border-zinc-800 focus:border-emerald-500/50 p-4 rounded-2xl outline-none transition-all font-mono text-sm placeholder:text-zinc-700" />
-                <textarea required name="message" rows={5} placeholder="Encrypted Message..." className="w-full bg-zinc-950/50 border border-zinc-800 focus:border-emerald-500/50 p-4 rounded-2xl outline-none transition-all font-mono text-sm resize-none placeholder:text-zinc-700" />
-                  <div className="relative">
-                                 <label className="flex items-center gap-3 w-full p-4 bg-zinc-950/50 border-2 border-dashed border-zinc-800 hover:border-emerald-500/50 rounded-xl cursor-pointer transition-all">
-                                   <Paperclip size={18} className="text-zinc-500" />
-                                   <span className="text-xs font-mono text-zinc-500 uppercase">
-                                     {fileName || "Attach File (Max 5MB)"}
-                                   </span>
-                 <input 
-                   type="file" 
-                   name="attachment" 
-                   className="hidden" 
-                   accept=".pdf,.doc,.docx" // <--- Restricts the file picker
-                   onChange={(e) => {
-                     const file = e.target.files?.[0];
-                     if (file && file.size > 5242880) {
-                       alert("File is too large. Max 5MB allowed.");
-                       e.target.value = ""; // Reset the input
-                       return;
-                     }
-                     setFileName(file?.name || null);
-                   }}
-                 />
-                                 </label>
-                               </div>
-                <button 
-                  disabled={isSubmitting} 
-                  className="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black py-5 rounded-2xl flex items-center justify-center gap-3 transition-all active:scale-[0.98] disabled:opacity-50 mt-4 shadow-[0_0_30px_rgba(16,185,129,0.2)]"
-                >
-                  {isSubmitting ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    <>
-                      Send
-                      <Send size={18} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-                    </>
-                  )}
-                </button>
-              </form>
+                <ArrowUpRight
+                  size={16}
+                  className="text-[var(--text-secondary)] group-hover:text-[var(--accent-bronze)] transition-colors"
+                />
+              </a>
+
+              <a
+                href={`tel:${phone}`}
+                className="py-4 flex items-center justify-between group"
+              >
+                <div className="flex items-center gap-3">
+                  <Phone size={16} className="text-[var(--accent-bronze)]" />
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                      Phone
+                    </p>
+                    <p className="text-sm font-medium text-[var(--text-primary)]">{phone}</p>
+                  </div>
+                </div>
+                <ArrowUpRight
+                  size={16}
+                  className="text-[var(--text-secondary)] group-hover:text-[var(--accent-bronze)] transition-colors"
+                />
+              </a>
+
+              <div className="py-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <MapPin size={16} className="text-[var(--accent-bronze)]" />
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                      Location
+                    </p>
+                    <p className="text-sm font-medium text-[var(--text-primary)]">{location}</p>
+                  </div>
+                </div>
+              </div>
+
+              <a
+                href={linkedinLink}
+                target="_blank"
+                rel="noreferrer"
+                className="py-4 flex items-center justify-between group"
+              >
+                <div className="flex items-center gap-3">
+                  <Linkedin size={16} className="text-[var(--accent-bronze)]" />
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                      LinkedIn
+                    </p>
+                    <p className="text-sm font-medium text-[var(--text-primary)]">
+                      Haregewoin Worku Gezahegn
+                    </p>
+                  </div>
+                </div>
+                <ArrowUpRight
+                  size={16}
+                  className="text-[var(--text-secondary)] group-hover:text-[var(--accent-bronze)] transition-colors"
+                />
+              </a>
+
+              <a
+                href={githubLink}
+                target="_blank"
+                rel="noreferrer"
+                className="py-4 flex items-center justify-between group"
+              >
+                <div className="flex items-center gap-3">
+                  <Github size={16} className="text-[var(--accent-bronze)]" />
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                      GitHub
+                    </p>
+                    <p className="text-sm font-medium text-[var(--text-primary)]">
+                      github.com/haregewoin-dev
+                    </p>
+                  </div>
+                </div>
+                <ArrowUpRight
+                  size={16}
+                  className="text-[var(--text-secondary)] group-hover:text-[var(--accent-bronze)] transition-colors"
+                />
+              </a>
             </div>
-          )}
-        </motion.div>
+
+            <div>
+              <a
+                href={cvUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                download="HAREGEWOIN_WORKU(cv).pdf"
+                className="inline-flex items-center gap-2 px-5 py-2.5 border border-[var(--border-subtle)] text-xs uppercase tracking-widest font-medium text-[var(--text-primary)] hover:border-[var(--accent-bronze)] hover:text-[var(--accent-bronze)] transition-colors"
+              >
+                <Download size={14} /> Download Curriculum Vitae
+              </a>
+            </div>
+          </div>
+
+          {/* Right Column: Contact Form */}
+          <div className="lg:col-span-7">
+            <div className="border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 sm:p-8 lg:p-10">
+              {isSuccess ? (
+                <div className="py-12 text-center space-y-4">
+                  <CheckCircle2
+                    size={44}
+                    className="mx-auto text-[var(--accent-bronze)]"
+                  />
+                  <h3 className="font-serif text-2xl font-medium text-[var(--text-primary)]">
+                    Message Received
+                  </h3>
+                  <p className="text-sm text-[var(--text-secondary)] max-w-md mx-auto">
+                    Thank you for reaching out. Your inquiry has been recorded and I will respond promptly.
+                  </p>
+                  <button
+                    onClick={() => setIsSuccess(false)}
+                    className="mt-2 px-5 py-2 border border-[var(--border-subtle)] text-xs uppercase tracking-widest text-[var(--text-primary)] hover:border-[var(--accent-bronze)]"
+                  >
+                    Send Another Message
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-5">
+                  {errorMsg && (
+                    <div className="p-3 border border-red-300 bg-red-50 text-xs text-red-700">
+                      {errorMsg}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs uppercase tracking-wider text-[var(--text-secondary)]">
+                        Full Name
+                      </label>
+                      <input
+                        required
+                        name="name"
+                        placeholder="Jane Doe"
+                        className="w-full h-11 px-3.5 border border-[var(--border-subtle)] bg-[var(--bg-ivory)]/50 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:outline-none focus:border-[var(--accent-bronze)]"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs uppercase tracking-wider text-[var(--text-secondary)]">
+                        Email Address
+                      </label>
+                      <input
+                        required
+                        type="email"
+                        name="email"
+                        placeholder="jane@company.com"
+                        className="w-full h-11 px-3.5 border border-[var(--border-subtle)] bg-[var(--bg-ivory)]/50 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:outline-none focus:border-[var(--accent-bronze)]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs uppercase tracking-wider text-[var(--text-secondary)]">
+                      Subject
+                    </label>
+                    <input
+                      required
+                      name="subject"
+                      placeholder="Engineering Collaboration / Role Inquiry"
+                      className="w-full h-11 px-3.5 border border-[var(--border-subtle)] bg-[var(--bg-ivory)]/50 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:outline-none focus:border-[var(--accent-bronze)]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs uppercase tracking-wider text-[var(--text-secondary)]">
+                      Message
+                    </label>
+                    <textarea
+                      required
+                      name="message"
+                      rows={5}
+                      placeholder="Share details about your project, team, or timeline..."
+                      className="w-full p-3.5 border border-[var(--border-subtle)] bg-[var(--bg-ivory)]/50 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:outline-none focus:border-[var(--accent-bronze)] resize-none"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-[var(--text-primary)] text-[var(--bg-ivory)] text-xs uppercase tracking-widest font-medium hover:bg-[var(--accent-bronze)] transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    {isSubmitting ? (
+                      <Loader2 size={16} className="animate-spin" />
+                    ) : (
+                      <>
+                        Send Message <Send size={14} />
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
-    </main>
-  )
+    </section>
+  );
 }

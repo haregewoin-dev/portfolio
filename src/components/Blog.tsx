@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+
 import { ArrowRight, BookOpen, Calendar } from 'lucide-react';
 import Link from 'next/link';
 

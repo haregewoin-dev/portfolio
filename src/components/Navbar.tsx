@@ -1,122 +1,136 @@
-"use client"
+'use client';
 
-import { cn } from '@/lib/utils'
-import { Menu, Shield, X } from 'lucide-react'
-import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { cn } from '@/lib/utils';
+import { Menu, X } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 const navItems = [
-  { name: 'Home', path: '#home', isExternal: false },
-  { name: 'About', path: '#about', isExternal: false },
-  { name: 'Projects', path: '#projects', isExternal: false },
-  { name: 'Contact', path: '#contact', isExternal: false },
-]
+  { name: 'Home', path: '/#home', section: 'home' },
+  { name: 'Projects', path: '/#projects', section: 'projects' },
+  { name: 'About', path: '/#about', section: 'about' },
+  { name: 'Experience', path: '/#experience', section: 'experience' },
+  { name: 'Contact', path: '/#contact', section: 'contact' },
+];
 
 export default function Navbar() {
-  const [isOpen, setIsOpen] = useState(false)
-  const [activeSection, setActiveSection] = useState('home')
-  
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? 'hidden' : 'unset'
-  }, [isOpen])
+  const pathname = usePathname();
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('home');
 
   useEffect(() => {
+    document.body.style.overflow = isOpen ? 'hidden' : 'unset';
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (pathname !== '/') return;
     const handleScroll = () => {
-      const sections = ['home', 'about', 'projects', 'contact','blog']
-      const current = sections.find(section => {
-        const element = document.getElementById(section)
-        if (element) {
-          const rect = element.getBoundingClientRect()
-          return rect.top >= -100 && rect.top <= 300
-        }
-        return false
-      })
-      if (current) setActiveSection(current)
-    }
-    window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+      const sections = ['home', 'projects', 'experience', 'about', 'contact'];
+      const current = sections.find((id) => {
+        const el = document.getElementById(id);
+        if (!el) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.top >= -140 && rect.top <= 320;
+      });
+      if (current) setActiveSection(current);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [pathname]);
+
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
 
   return (
-    <nav className="w-full border-b border-zinc-800 bg-zinc-950/80 backdrop-blur-md fixed top-0 left-0 z-100">
-      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-        
-        {/* Logo */}
-        <a href="#home" className="flex items-center gap-2 z-110">
-          <Shield className="text-emerald-500" size={24} />
-          <span className="font-bold text-xl tracking-tighter text-zinc-100 uppercase">
-            HW.
-          </span>
-        </a>
+    <header className="w-full border-b border-[var(--border-subtle)] bg-[var(--bg-ivory)]/95 backdrop-blur-md fixed top-0 left-0 z-50">
+      <nav
+        aria-label="Primary"
+        className="max-w-7xl mx-auto px-6 lg:px-10 h-16 flex items-center justify-between"
+      >
+        <Link
+          href="/"
+          className="font-serif text-xl font-semibold tracking-tight text-[var(--text-primary)] hover:text-[var(--accent-bronze)] transition-colors"
+        >
+          Haregewoin Worku
+        </Link>
 
-        {/* Desktop Navigation */}
-        <ul className="hidden md:flex items-center gap-8">
-          {navItems.map((item) => (
-            <li key={item.path}>
-              {item.isExternal ? (
+        {/* Desktop Links */}
+        <div className="hidden md:flex items-center gap-8">
+          <ul className="flex items-center gap-7">
+            {navItems.map((item) => {
+              const isActive =
+                pathname === '/'
+                  ? activeSection === item.section
+                  : item.section === 'projects' && pathname?.startsWith('/projects');
+
+              return (
+                <li key={item.name}>
+                  <Link
+                    href={item.path}
+                    className={cn(
+                      'text-sm tracking-wide transition-colors pb-1 border-b',
+                      isActive
+                        ? 'text-[var(--text-primary)] border-[var(--accent-bronze)] font-medium'
+                        : 'text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)]',
+                    )}
+                  >
+                    {item.name}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+
+          <Link
+            href="/admin"
+            className="text-xs uppercase tracking-widest px-3.5 py-1.5 border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-bronze)] hover:text-[var(--text-primary)] transition-colors"
+          >
+            Admin
+          </Link>
+        </div>
+
+        {/* Mobile Menu Toggle */}
+        <button
+          onClick={() => setIsOpen((o) => !o)}
+          className="md:hidden p-2 text-[var(--text-primary)]"
+          aria-label="Toggle Navigation"
+        >
+          {isOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </nav>
+
+      {/* Mobile Drawer */}
+      {isOpen && (
+        <div className="md:hidden border-t border-[var(--border-subtle)] bg-[var(--bg-ivory)] px-6 py-6 space-y-4">
+          <ul className="space-y-3">
+            {navItems.map((item) => (
+              <li key={item.name}>
                 <Link
                   href={item.path}
-                  className="text-sm font-medium text-zinc-400 hover:text-emerald-400 transition-colors"
                   onClick={() => setIsOpen(false)}
+                  className="block py-1.5 text-base font-medium text-[var(--text-primary)] hover:text-[var(--accent-bronze)] transition-colors"
                 >
                   {item.name}
                 </Link>
-              ) : (
-               <a
-  href={item.path}
-  onClick={(e) => {
-    if (!item.isExternal) {
-      e.preventDefault();
-      const targetId = item.path.replace('#', '');
-      const elem = document.getElementById(targetId);
-      elem?.scrollIntoView({ behavior: 'smooth' });
-      setIsOpen(false); // Close mobile menu
-    }
-  }}
-  className={cn(
-    "text-sm font-medium transition-colors hover:text-emerald-400 font-mono",
-    activeSection === item.path.replace('#', '') ? "text-emerald-500" : "text-zinc-400"
-  )}
->
-  {item.name}
-</a>
-              )}
-            </li>
-          ))}
-        </ul>
-
-        {/* Mobile Toggle Button */}
-        <button 
-          onClick={() => setIsOpen(!isOpen)}
-          className="md:hidden p-2 text-zinc-400 hover:text-white z-110"
-          aria-label="Toggle Menu"
-        >
-          {isOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
-
-        {/* Mobile Menu Overlay */}
-        <div className={cn(
-          "fixed inset-0 bg-zinc-950 z-100 flex flex-col items-center justify-center transition-transform duration-300 md:hidden",
-          isOpen ? "translate-x-0" : "translate-x-full"
-        )}>
-          <ul className="flex flex-col items-center gap-8">
-            {navItems.map((item) => (
-              <li key={item.path}>
-                <a
-                  href={item.path}
-                  onClick={() => setIsOpen(false)}
-                  className={cn(
-                    "text-2xl font-bold tracking-tight transition-colors",
-                    activeSection === item.path.replace('#', '') ? "text-emerald-500" : "text-zinc-400"
-                  )}
-                >
-                  {item.name}
-                </a>
               </li>
             ))}
           </ul>
+          <div className="pt-3 border-t border-[var(--border-subtle)]">
+            <Link
+              href="/admin"
+              onClick={() => setIsOpen(false)}
+              className="inline-block text-xs uppercase tracking-widest px-4 py-2 border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+            >
+              Admin Portal
+            </Link>
+          </div>
         </div>
-      </div>
-    </nav>
-  )
+      )}
+    </header>
+  );
 }
