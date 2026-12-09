@@ -1,10 +1,16 @@
 import { Resend } from 'resend';
 import { NextResponse } from 'next/server';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 export async function POST(req: Request) {
   try {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: 'Email service is not configured.' },
+        { status: 503 },
+      );
+    }
+    const resend = new Resend(apiKey);
     const { name, email, subject, message } = await req.json();
 
     // Basic server-side validation (Cybersecurity best practice)
