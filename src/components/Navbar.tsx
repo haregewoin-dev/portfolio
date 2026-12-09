@@ -85,13 +85,6 @@ export default function Navbar() {
               );
             })}
           </ul>
-
-          <Link
-            href="/admin"
-            className="text-xs uppercase tracking-widest px-3.5 py-1.5 border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-bronze)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            Admin
-          </Link>
         </div>
 
         {/* Mobile Menu Toggle */}
@@ -120,15 +113,6 @@ export default function Navbar() {
               </li>
             ))}
           </ul>
-          <div className="pt-3 border-t border-[var(--border-subtle)]">
-            <Link
-              href="/admin"
-              onClick={() => setIsOpen(false)}
-              className="inline-block text-xs uppercase tracking-widest px-4 py-2 border border-[var(--border-subtle)] text-[var(--text-secondary)]"
-            >
-              Admin Portal
-            </Link>
-          </div>
         </div>
       )}
     </header>
